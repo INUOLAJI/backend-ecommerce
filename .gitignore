@@ -1,0 +1,58 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+env/
+ENV/
+.venv/
+
+# Environment variables
+.env
+
+# Django stuff
+*.log
+db.sqlite3
+db.sqlite3-journal
+
+# Static and media files
+media/
+staticfiles/
+
+# Migrations (optional)
+# Uncomment if you don't want migrations tracked
+# */migrations/*.py
+# !*/migrations/__init__.py
+
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Coverage and testing
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Build files
+build/
+dist/
+*.egg-info/
+
+# mypy
+.mypy_cache/
+
+# Node modules (if using frontend tools)
+node_modules/
+
+# Secret keys
+secret_key.txt

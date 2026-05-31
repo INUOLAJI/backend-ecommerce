@@ -32,12 +32,12 @@ app.get('/api/products', async (req, res) => {
 
 app.post('/api/products', async (req, res) => {
   try {
-    const { name, category, price, stock } = req.body;
+    const { name, category, price, stock, image_url } = req.body; // ✅ added image_url
     if (!name || !category || !price || !stock)
       return res.status(400).json({ error: 'All fields are required' });
     const { data, error } = await supabase
       .from('products')
-      .insert([{ name, category, price: parseFloat(price), stock: parseInt(stock) }])
+      .insert([{ name, category, price: parseFloat(price), stock: parseInt(stock), image_url: image_url || null }]) // ✅
       .select();
     if (error) throw error;
     res.status(201).json(data[0]);
@@ -46,10 +46,10 @@ app.post('/api/products', async (req, res) => {
 
 app.put('/api/products/:id', async (req, res) => {
   try {
-    const { name, category, price, stock } = req.body;
+    const { name, category, price, stock, image_url } = req.body; // ✅ added image_url
     const { data, error } = await supabase
       .from('products')
-      .update({ name, category, price: parseFloat(price), stock: parseInt(stock) })
+      .update({ name, category, price: parseFloat(price), stock: parseInt(stock), image_url: image_url || null }) // ✅
       .eq('id', req.params.id)
       .select();
     if (error) throw error;
@@ -91,7 +91,6 @@ app.post('/api/orders', async (req, res) => {
       return res.status(400).json({ error: 'Customer name and total amount are required' });
     }
 
-    // 1. Save order
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .insert([{
@@ -106,14 +105,12 @@ app.post('/api/orders', async (req, res) => {
 
     if (orderError) throw orderError;
 
-    // 2. Auto-save customer
     if (email) {
       await supabase
         .from('customers')
         .upsert({ full_name: customer_name, email }, { onConflict: 'email' });
     }
 
-    // 3. Create Notification
     await supabase
       .from('notifications')
       .insert([{
@@ -156,13 +153,13 @@ app.get('/api/customers', async (req, res) => {
 });
 
 // ==========================================
-// 4. NOTIFICATIONS ✅ FIXED: added .select('*')
+// 4. NOTIFICATIONS
 // ==========================================
 app.get('/api/notifications', async (req, res) => {
   try {
     const { data, error } = await supabase
       .from('notifications')
-      .select('*') // <--- This was missing and caused the error
+      .select('*')
       .order('created_at', { ascending: false });
     if (error) throw error;
     res.json(data);
@@ -219,9 +216,9 @@ app.get('/api/dashboard/stats', async (req, res) => {
 
     res.json({
       stats: [
-        { title: 'Total Sales',   value: `$${totalSales.toLocaleString()}`, growth: '+12%',      color: 'text-info'    },
-        { title: 'Active Orders', value: pendingOrders || 0,                growth: 'Pending',   color: 'text-warning' },
-        { title: 'Customers',     value: customerCount || 0,                growth: 'Total',     color: 'text-success' },
+        { title: 'Total Sales',   value: `$${totalSales.toLocaleString()}`, growth: '+12%',    color: 'text-info'    },
+        { title: 'Active Orders', value: pendingOrders || 0,                growth: 'Pending', color: 'text-warning' },
+        { title: 'Customers',     value: customerCount || 0,                growth: 'Total',   color: 'text-success' },
       ],
       recentOrders,
     });
@@ -234,7 +231,7 @@ app.get('/api/dashboard/stats', async (req, res) => {
 app.get('/api/settings/profile', async (req, res) => {
   try {
     const { data, error } = await supabase.from('profiles').select('*').limit(1).single();
-    if (error && error.code !== 'PGRST116') throw error; // Ignore "no rows found" error
+    if (error && error.code !== 'PGRST116') throw error;
     res.json(data || {});
   } catch (err) { handleError(res, err); }
 });
@@ -259,31 +256,25 @@ app.put('/api/settings/profile', async (req, res) => {
 // ==========================================
 app.get('/api/billing/invoices', async (req, res) => {
   try {
-    // Fetch orders that are completed/paid to show as invoices
     const { data, error } = await supabase
       .from('orders')
       .select('id, created_at, total_amount, status')
-      .or('status.eq.Delivered,status.eq.Paid') // Only show "finalized" orders
+      .or('status.eq.Delivered,status.eq.Paid')
       .order('created_at', { ascending: false });
 
     if (error) throw error;
 
-    // Transform the data to match the Frontend UI format
     const formattedInvoices = data.map(order => ({
-      id: `INV-${order.id.toString().split('-')[0].toUpperCase()}`, // Shortens UUID for UI
+      id: `INV-${order.id.toString().split('-')[0].toUpperCase()}`,
       date: new Date(order.created_at).toLocaleDateString('en-US', {
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric'
+        month: 'short', day: '2-digit', year: 'numeric'
       }),
       amount: `$${parseFloat(order.total_amount).toFixed(2)}`,
-      status: 'Paid' // If it's in this list, we consider it paid
+      status: 'Paid'
     }));
 
     res.json(formattedInvoices);
-  } catch (err) {
-    handleError(res, err);
-  }
+  } catch (err) { handleError(res, err); }
 });
 
 app.use((req, res) => {
